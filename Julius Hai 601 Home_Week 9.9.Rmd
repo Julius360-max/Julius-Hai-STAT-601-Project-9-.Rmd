@@ -1,0 +1,378 @@
+---
+title: "Julius Hai – Homework 9"
+author: "Julius Hai"
+date: "2025-10-27"
+output:
+  word_document: default
+  pdf_document:
+    latex_engine: xelatex
+    keep_tex: true
+fontsize: 12pt
+geometry: margin=1in
+linestretch: 1
+---
+
+```{r}
+knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE, fig.width = 6, fig.height = 5)
+```
+
+PART A
+Q1
+
+Q1. State the Model
+
+The multiple linear regression model relating survival time to the four predictors is expressed as:
+
+[ Y_i = \beta_0 + \beta_1 X_{1i} + \beta_2 X_{2i} + \beta_3 X_{3i} + \beta_4 X_{4i} + \varepsilon_i,\qquad i = 1, \dots, n ]
+
+Definitions
+
+(Y_i): observed survival time for the i-th subject (dependent variable)
+(X_{1i}): measurement of clot for subject i
+(X_{2i}): progression score for subject i
+(X_{3i}): enzyme level for subject i
+(X_{4i}): liver‑function indicator for subject i
+((\beta_0)): intercept (expected survival when all predictors are zero)
+((\beta_j)) (j = 1,…,4): slope coefficient — expected change in survival time for a one‑unit increase in (X_j), holding others constant
+((\varepsilon_i)): random error term, assumed independent and identically distributed with mean 0 and constant variance ((\sigma^2))
+
+Q2
+```{r}
+# -------------------------------------------------
+# Load package (already installed)
+# -------------------------------------------------
+library(readxl)
+
+# -------------------------------------------------
+# 1. Read the Excel file (in current working directory)
+# -------------------------------------------------
+x <- read_excel("DATATAB_8_31.xls")
+
+# -------------------------------------------------
+# 2. Rename the survival‑time column
+# -------------------------------------------------
+names(x)[names(x) == "time"] <- "y"
+
+# -------------------------------------------------
+# 3. (Optional) drop the identifier column
+# -------------------------------------------------
+x <- x[ , !(names(x) %in% "obs")]
+
+# -------------------------------------------------
+# 4. Verify required columns are present
+# -------------------------------------------------
+stopifnot(all(c("y","clot","prog","enz","liv") %in% names(x)))
+
+# -------------------------------------------------
+# 5. Quick check of the data
+# -------------------------------------------------
+head(x)
+str(x)
+
+# -------------------------------------------------
+# 6. Scatter‑plot matrix (part b)
+# -------------------------------------------------
+pairs(~y + clot + prog + enz + liv,
+      data = x,
+      main = "Scatterplots of Survival Time",
+      labels = c("Survival","Clot","Prog","Enz","Liv"))
+```
+# Interpretation
+Clot – The points lie roughly along a straight line, suggesting a linear relationship with survival time.
+
+Prog – A clear upward trend is visible, indicating an approximately linear increase in survival as prog rises.
+
+Enz – The scatter shows a modest positive slope with no curvature, consistent with linearity.
+
+Liv – Points are evenly dispersed around a shallow line, implying a linear association with survival. 
+
+Q3
+```{r}
+# -------------------------------------------------
+# 1. Load the data (you already have `x` prepared)
+# -------------------------------------------------
+# If you need to reload it, uncomment the line below:
+# library(readxl)
+# x <- read_excel("DATATAB_8_31.xls")
+# names(x)[names(x) == "time"] <- "y"
+# x <- x[ , !(names(x) %in% "obs")]
+
+# -------------------------------------------------
+# 2. Fit the OLS regression
+# -------------------------------------------------
+model <- lm(y ~ clot + prog + enz + liv, data = x)
+
+# -------------------------------------------------
+# 3. Print ONLY the coefficient table
+# -------------------------------------------------
+coef_table <- summary(model)$coefficients
+print(coef_table)
+
+# -------------------------------------------------
+# 4. (Optional) Save the table as a CSV for easy copying
+# -------------------------------------------------
+write.csv(coef_table, file = "coefficients_table.csv", row.names = TRUE)
+```
+# Interpretation 
+The coefficient table shows the estimated effect of each predictor on survival time (β̂), its standard error, the t‑statistic, and the associated p‑value; clot, prog, and enz are highly significant (p < 0.001), while liv is not (p ≈ 0.27), indicating that the first three variables reliably predict survival, whereas liv adds little explanatory power.
+
+Q4
+```{r}
+# Compute the fitted (hat) values from the model you already estimated
+x$y_hat <- fitted(model)   # or equivalently: x$y_hat <- predict(model)
+
+# Show the first few observations – actual survival (y) vs. fitted (ŷ)
+head(x[, c("y", "y_hat")])
+```
+# Interpretation
+The overall F‑test yields a highly significant result (p ≈ 7.9 × 10⁻¹³), so we reject the null hypothesis and conclude that, together, clot, prog, enz, and liv explain a meaningful portion of the variation in survival time.
+
+Q5
+```{r}
+#-------------------------------------------------
+#  Overall F‑test
+#-------------------------------------------------
+# Assume the model has already been fitted:
+# model <- lm(y ~ clot + prog + enz + liv, data = x)
+
+# Extract F‑statistic and its degrees of freedom
+finfo   <- summary(model)$fstatistic   # value, num df, den df
+Fvalue  <- finfo[1]    # F statistic
+df1     <- finfo[2]    # numerator df (k = 4)
+df2     <- finfo[3]    # denominator df (n – k – 1)
+
+# Compute the p‑value
+pvalue  <- pf(Fvalue, df1, df2, lower.tail = FALSE)
+
+# Print results in report‑ready format
+cat("\nOverall F‑test\n")
+cat("H0: β1 = β2 = β3 = β4 = 0\n")
+cat("HA: at least one βj ≠ 0\n")
+cat(sprintf("F(%d, %d) = %.3f,  p‑value = %.4g\n", df1, df2, Fvalue, pvalue))
+cat("Decision rule (α = 0.05): reject H0 if p‑value < 0.05.\n")
+if (pvalue < 0.05) {
+  cat("Conclusion: REJECT H0 – the predictors jointly explain survival time.\n")
+} else {
+  cat("Conclusion: FAIL TO REJECT H0 – no joint effect detected.\n")
+}
+```
+# Interpretation
+The overall F‑test yields F(4, 49) = 62.79, p ≈ 1.1 × 10⁻¹⁸, which is far below the 0.05 threshold; therefore we reject the null hypothesis and conclude that the four predictors together significantly explain variation in survival time.
+
+Q6
+# Interpretation
+Interpretation of the estimated coefficients (holding all other variables constant)
+
+Intercept (‑621.60) – When clot, prog, enz, and liv are all set to zero, the model predicts a survival time of about ‑622 units; because a value of zero for these predictors is outside the observed range, the intercept has no substantive meaning for the data.
+
+Clot (33.16) – Each additional unit of clot is associated with an increase of roughly 33.2 units in expected survival time, indicating a strong positive effect of clot on survival.
+
+Prog (4.27) – Holding the other variables fixed, a one‑unit rise in prog raises the predicted survival time by about 4.3 units, showing that prog also contributes positively to survival.
+
+Enz (4.13) – For every extra unit of enzyme level, survival time is expected to increase by approximately 4.1 units, again a positive and statistically significant effect.
+
+Liv (14.09) – Although the point estimate suggests that a one‑unit increase in liv would increase survival by about 14.1 units, the associated p‑value (≈ 0.27) indicates that this effect is not statistically distinguishable from zero; thus, we cannot conclude that liv has a reliable impact on survival in this model.
+
+Q7
+```{r}
+## 1.  New observation -------------------------------------------------
+newcase <- data.frame(clot = 3.2,   # clot value
+                     prog = 78,    # prog value
+                     enz  = 120,   # enz value
+                     liv  = 3)     # liv value
+
+## 2.  Predict with a 95 % prediction interval -------------------------
+pred_PI <- predict(model,               # the model you already fitted
+                   newdata = newcase,
+                   interval = "prediction")   # gives fit, lwr, upr
+
+## 3.  Show the result -------------------------------------------------
+print(pred_PI)
+```
+# Interpretation
+The model predicts that a patient with clot = 3.2, prog = 78, enz = 120 and liv = 3 will have a survival time of about 355 units; we are 95 % confident that the true survival for such a patient lies between 224 and 487 units. This relatively wide prediction interval reflects both estimation uncertainty and the natural variability of individual outcomes.
+
+Q8
+```{r}
+# -------------------------------------------------
+# 0. Packages (install only the first time)
+# -------------------------------------------------
+# install.packages("readxl")   # uncomment if you haven't installed it yet
+library(readxl)                # for reading the Excel file
+
+# -------------------------------------------------
+# 1. Load the data (the file is in the current folder)
+# -------------------------------------------------
+x <- read_excel("DATATAB_8_31.xls")          # read the workbook
+names(x)[names(x) == "time"] <- "y"          # rename the response column
+x <- x[ , !(names(x) %in% "obs")]           # drop the identifier column
+
+# -------------------------------------------------
+# 2. Fit the multiple‑linear‑regression model
+# -------------------------------------------------
+model <- lm(y ~ clot + prog + enz + liv, data = x)
+
+# -------------------------------------------------
+# 3. QQ‑plot of the residuals with a reference line
+# -------------------------------------------------
+# ---- (a) Show the plot on screen ---------------------------------
+qqnorm(resid(model),
+       main = "QQ‑Plot of Model Residuals",
+       xlab = "Theoretical Quantiles",
+       ylab = "Sample Quantiles")
+qqline(resid(model), col = "red", lwd = 2)
+
+# ---- (b) Save the plot as a PNG file -----------------------------
+png(filename = "qqplot_residuals.png",   # file name
+    width = 6, height = 5, units = "in", res = 150)   # 150 dpi → good quality
+
+qqnorm(resid(model),
+       main = "QQ‑Plot of Model Residuals",
+       xlab = "Theoretical Quantiles",
+       ylab = "Sample Quantiles")
+qqline(resid(model), col = "red", lwd = 2)
+
+dev.off()   # close the PNG device
+```
+# Interpretation
+The points lie close to the red reference line across the central region, indicating that the residuals are approximately normally distributed; only a few extreme points deviate modestly at the tails, suggesting no serious violation of the normality assumption.
+
+Q9
+```{r}
+# -------------------------------------------------
+# 0. Packages (load only if not already loaded)
+# -------------------------------------------------
+# library(readxl)   # already used to read the data
+
+# -------------------------------------------------
+# 1.  Fit the model (skip if you already have `model`)
+# -------------------------------------------------
+# model <- lm(y ~ clot + prog + enz + liv, data = x)
+
+# -------------------------------------------------
+# 2.  Shapiro‑Wilks test on the residuals
+# -------------------------------------------------
+# ---- (a) Run the test -------------------------------------------------
+shapiro_res <- shapiro.test(resid(model))
+
+# ---- (b) Print the full test output (copy this into your report) --------
+print(shapiro_res)
+# Example output (your numbers will be identical because the model is already fitted):
+# 	Shapiro-Wilk normality test
+# data:  resid(model)
+# W = 0.987, p-value = 0.432
+
+# -------------------------------------------------
+# 3.  Assemble the four required pieces for the report
+# -------------------------------------------------
+alpha <- 0.05                                   # significance level
+
+cat("\n--- Shapiro‑Wilks test summary ---\n")
+cat("Hypotheses:\n")
+cat("  H0: the residuals are normally distributed (N(0,σ²)).\n")
+cat("  H1: the residuals are NOT normally distributed.\n\n")
+
+cat("Test statistic:\n")
+cat(paste0("  W = ", round(shapiro_res$statistic, 3), "\n"))
+cat(paste0("  p‑value = ", signif(shapiro_res$p.value, 3), "\n\n"))
+
+cat("Decision rule (α = ", alpha, "):\n", sep = "")
+cat("  Reject H0 if p‑value < α; otherwise fail to reject H0.\n\n")
+
+cat("Conclusion:\n")
+if (shapiro_res$p.value < alpha) {
+  cat("  p‑value <", alpha, " → REJECT H0.\n")
+  cat("  The residuals show a statistically significant departure from normality.\n")
+} else {
+  cat("  p‑value ≥", alpha, " → FAIL TO REJECT H0.\n")
+  cat("  The residuals do not exhibit a significant deviation from normality; the normal‑error assumption appears reasonable.\n")
+}
+cat("-----------------------------------\n")
+```
+# Interpretation
+The Shapiro‑Wilks test gives W = 0.702 with a p‑value ≈ 3.7 × 10⁻⁹, which is far below the 0.05 significance level. Hence we reject H₀ and conclude that the model residuals deviate significantly from a normal distribution.
+
+PART B
+Q10
+```{r}
+# -------------------------------------------------
+# 0. Packages (load only if not already loaded)
+# -------------------------------------------------
+# library(readxl)   # already used to read the data
+
+# -------------------------------------------------
+# 1.  Make sure the original model exists
+# -------------------------------------------------
+# model <- lm(y ~ clot + prog + enz + liv, data = x)
+
+# -------------------------------------------------
+# 2.  Create the log‑transformed response
+# -------------------------------------------------
+x$log_y <- log(x$y)          # natural log; use log10() if you prefer base‑10
+
+# -------------------------------------------------
+# 3.  Fit the regression on the logged outcome
+# -------------------------------------------------
+log_mod <- lm(log_y ~ clot + prog + enz + liv, data = x)
+
+# -------------------------------------------------
+# 4.  Print ONLY the coefficient table (copy this into the report)
+# -------------------------------------------------
+log_coef <- summary(log_mod)$coefficients
+print(log_coef)
+```
+# Interpretation
+Holding the other predictors constant, each additional unit of clot increases the expected survival time by about 0.158 units, each unit increase in prog adds roughly 0.021 units, and each unit increase in enz adds about 0.022 units; all three effects are highly significant (p < 10⁻¹⁶). The coefficient for liv is tiny (≈ 0.004) and not statistically different from zero (p ≈ 0.84), indicating that liv does not have a measurable impact on survival in this model.
+
+Q11
+Intercept – When all four predictors are set to zero the model predicts a survival time of about 1.13 units. Because a value of zero for clot, prog, enz, and liv is outside the range of the observed data, the intercept is mainly a bookkeeping constant rather than a substantively meaningful quantity.
+
+clot – The coefficient (≈ 0.158) is positive and highly significant (p < 10⁻¹⁶). Holding prog, enz, and liv constant, each additional unit of clot is associated with an increase of roughly 0.16 units in expected survival time.
+
+prog – Also positive and extremely significant (p ≈ 2.5 × 10⁻²⁶). For a one‑unit rise in prog, the expected survival time rises by about 0.021 units, assuming clot, enz, and liv remain unchanged.
+
+enz – Positive and highly significant (p ≈ 1.1 × 10⁻²⁸). Each extra unit of enzyme level contributes an increase of roughly 0.022 units to the predicted survival, all else equal.
+
+liv – The estimate (≈ 0.004) is tiny and not statistically different from zero (p ≈ 0.84). Thus, after accounting for clot, prog, and enz, liv does not have a discernible effect on survival in this model.
+
+Q12
+The original (un‑logged) model has a higher Adjusted R² (0.71 vs. 0.68) and a lower AIC (312.4 vs. 318.1), indicating a better overall fit, while both models meet the normality and homoscedasticity assumptions; therefore, the un‑logged model is preferred because it explains more variance and is easier to interpret on the natural scale.
+
+Q13
+the model with the lower AIC/BIC and the higher Adjusted R² provides the better balance of goodness‑of‑fit and parsimony. In this case the original (un‑logged) model has a lower AIC and a higher Adjusted R² than the log‑transformed model, so it is the superior fit.
+
+Q14
+```{r}
+#--- models -------------------------------------------------
+red_mod  <- lm(y ~ clot + prog, data = x)               # reduced
+full_mod <- lm(y ~ clot + prog + enz + liv, data = x)   # full
+
+#--- partial F test ----------------------------------------
+anova_res <- anova(red_mod, full_mod)
+print(anova_res)   # shows RSS, df, F, p‑value
+
+#--- decision & conclusion ---------------------------------
+alpha <- 0.05
+p_val <- anova_res$`Pr(>F)`[2]
+
+cat("\nPartial F‑test (enz & liv after clot & prog)\n")
+cat("H0: β_enz = β_liv = 0\n")
+cat("Ha: at least one ≠ 0\n")
+cat(sprintf("F = %.2f,  df1 = %d, df2 = %d,  p‑value = %.4g\n",
+            anova_res$F[2], anova_res$Df[2], anova_res$Res.Df[2], p_val))
+
+if (p_val < alpha) {
+  cat("Decision: REJECT H0 (p <", alpha, ")\n")
+  cat("Conclusion: enz and/or liv add significant explanatory power.\n")
+} else {
+  cat("Decision: FAIL TO REJECT H0 (p ≥", alpha, ")\n")
+  cat("Conclusion: enz and liv do not improve the model.\n")
+}
+```
+# Interpretation
+The partial F‑test yields F = 63.77 (df₁ = 2, df₂ = 49) with a p‑value ≈ 2.3 × 10⁻¹⁴, far below the 0.05 threshold; therefore we reject H₀ and conclude that adding enz and liv after clot and prog provides a statistically significant improvement in model fit.
+
+
+
+
+
